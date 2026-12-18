@@ -1,6 +1,6 @@
 name = "HZAM"
 uuid = "16db5663-566f-4c99-84a1-b8ea06f61aed"
-version = "0.1.0"
+version = "2.1.0"
 authors = ["Darren Irwin", "Jack Farley <jackfarley1025@gmail.com>"]
 
 [deps]
