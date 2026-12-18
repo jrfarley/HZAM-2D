@@ -3,18 +3,18 @@ module PlotData
 
 export create_population_plot, update_population_plot, create_gene_plot, update_gene_plot
 
-
-#gr()  # use GR backend for graphs
 using Colors, ColorSchemes
 import ColorSchemes.plasma
-#using Plots.PlotMeasures  # needed for plot margin adjustment
 using GLMakie
 using ..DataAnalysis
 
-# Activate the GLMakie backendgg
-#GLMakie.activate!()
-
 GLMakie.activate!(inline=false) # set up the plot to display in its own window
+
+"Folder where the population plot is saved (one PNG per plotted generation) when `save_plot` is true."
+const POPULATION_PLOT_DIR = "HZAM-J_2D_results/plots/population"
+
+"Folder where the phenotype histograms are saved (one PNG per plotted generation) when `save_plot` is true."
+const GENE_PLOT_DIR = "HZAM-J_2D_results/plots/phenotypes"
 
 # The figure that updates every generation.
 global fig
@@ -26,21 +26,21 @@ global ax
 global points
 
 """
-    function create_population_plot(
+    create_population_plot(
         hybrid_indices_functional::Vector{<:Real},
         x_locations::Vector{Float32},
         y_locations::Vector{Float32},
         save_plot::Bool
     )
 
-Initialize the plot of locations and hybrid indices.
+Initialize the plot of locations and hybrid indices, and display it in its own window.
 
 # Arguments
 - `hybrid_indices_functional::Vector{<:Real}`: list of the hybrid index (value between 0 and 1) of 
 every individual.
 - `x_locations::Vector{Float32}`: the x coordinate of every individual. 
 - `y_locations::Vector{Float32}`: the y coordinate of every individual.
-- `save_plot::Bool`: true if the plot is to be saved to a PNG file.
+- `save_plot::Bool`: true if the plot is to be saved as a PNG in `POPULATION_PLOT_DIR`.
 """
 function create_population_plot(
     hybrid_indices_functional::Vector{<:Real},
@@ -74,7 +74,7 @@ function create_population_plot(
         markersize=10
     )
     if save_plot
-        dir = mkpath("HZAM_Sym_Julia_results_GitIgnore/plots/gene_timelapse_no_pleiotropy")
+        dir = mkpath(POPULATION_PLOT_DIR)
         save(string(dir, "/", 1, ".png"), fig)
     end
 
@@ -86,7 +86,8 @@ end
 """
     update_population_plot(
         hybrid_indices_functional::Vector,
-        locations::Vector,
+        x_locations::Vector,
+        y_locations::Vector,
         generation::Integer,
         save_plot::Bool
     )
@@ -96,10 +97,12 @@ Update the existing plot with new locations and hybrid indices.
 # Arguments
 - `hybrid_indices_functional::Vector`: list of the hybrid index (value between 0 and 1) of 
 every individual.
-- `locations::Vector`: the location of every individual (must be in the same order as the 
+- `x_locations::Vector`: the x coordinate of every individual (in the same order as the 
+hybrid indices).
+- `y_locations::Vector`: the y coordinate of every individual (in the same order as the 
 hybrid indices).
 - `generation::Integer`: the number of elapsed generations.
-- `save_plot::Bool`: true if the plot is to be saved to a PNG file.
+- `save_plot::Bool`: true if the plot is to be saved as a PNG in `POPULATION_PLOT_DIR`.
 """
 function update_population_plot(
     hybrid_indices_functional::Vector,
@@ -126,19 +129,20 @@ function update_population_plot(
     println("")
     
     if save_plot
-        dir = mkpath("HZAM_Sym_Julia_results_GitIgnore/plots/gene_timelapse_no_pleiotropy")
+        dir = mkpath(POPULATION_PLOT_DIR)
         save(string(dir, "/", generation, ".png"), fig)
     end
     display(fig)
 end
 
 """
-    function count_genotypes(
+    count_genotypes(
         range::Union{UnitRange{<:Integer},Vector{<:Integer}},
         genotypes::Vector{<:Matrix{<:Integer}}
     )
 
-Count the number of individuals with each genotype for a given loci range.
+Count the number of individuals with each trait value (0 to 1 in steps of 
+`1 / (2 * length(range))`) for the given loci.
 """
 function count_genotypes(
     range::Union{UnitRange{<:Integer},Vector{<:Integer}},
@@ -153,8 +157,9 @@ end
 """
     get_expected(x::Real, n::Integer)
 
-Compute the expected number of individuals with a given trait hybrid index if the trait is 
-controlled by 4 loci. 
+Compute the expected number of individuals with a given trait value if the trait is 
+controlled by 4 unlinked loci with allele frequencies of 0.5 (a binomial distribution over 8 
+alleles). 
 
 # Arguments
 - `x::Real`: the hybrid index for the trait of interest.
@@ -171,12 +176,14 @@ end
         save_plot::Bool
     )
 
-Initialize the plot of the phenotype frequencies for each loci range.
+Initialize the histograms of phenotype counts for the neutral, mating preference, mating cue, 
+and hybrid survival traits, split by hybrid survival phenotype, plus the expected 
+distribution under random mating (for 4 loci).
 
 # Arguments
 - `genotypes::Vector{<:Matrix{<:Integer}}`: the genotypes of every individual.
 - `loci::NamedTuple`: the loci range for each trait.
-- `save_plot::Bool`: true if the plot is to be saved to a file.
+- `save_plot::Bool`: true if the plot is to be saved as a PNG in `GENE_PLOT_DIR`.
 """
 function create_gene_plot(
     genotypes::Vector{<:Matrix{<:Integer}},
@@ -244,7 +251,7 @@ function create_gene_plot(
     display(fig)
 
     if save_plot
-        dir = mkpath("HZAM_Sym_Julia_results_GitIgnore/plots/gene_timelapse_no_pleiotropy_high_search_cost")
+        dir = mkpath(GENE_PLOT_DIR)
         save(string(dir, "/", 1, ".png"), fig)
     end
 end
@@ -263,7 +270,7 @@ Update the plot of the phenotype frequencies for each loci range.
 - `genotypes::Vector{<:Matrix{<:Integer}}`: the genotypes of every individual.
 - `loci::NamedTuple`: the loci range for each trait.
 - `generation::Integer`: the generation # the simulation is on.
-- `save_plot::Bool`: true if the plot is to be saved to a file.
+- `save_plot::Bool`: true if the plot is to be saved as a PNG in `GENE_PLOT_DIR`.
 """
 function update_gene_plot(
     genotypes::Vector{<:Matrix{<:Integer}},
@@ -311,7 +318,7 @@ function update_gene_plot(
     println(string("generation: ", generation))
 
     if save_plot
-        dir = mkpath("HZAM_Sym_Julia_results_GitIgnore/plots/gene_timelapse_no_pleiotropy_high_search_cost")
+        dir = mkpath(GENE_PLOT_DIR)
         save(string(dir, "/", generation, ".png"), fig)
     end
 end

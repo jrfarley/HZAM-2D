@@ -9,8 +9,6 @@ using MannKendall
 "Compute the mean value of a vector."
 mean(itr) = sum(itr) / length(itr)
 
-"The default directory where all files are saved."
-global results_folder = mkpath("HZAM-J_2D_results")
 
 
 "The set of hybrid fitnesses (w_hyb) values that will be run"
@@ -23,11 +21,24 @@ global S_AM_set = [1, 3, 10, 30, 100, 300, 1000, Inf]
 "Evenly spaced x coordinates over the range."
 global spaced_locations = collect(Float32, 0:0.01:1)
 
+"""
+The names of the simulation setups. In the paper, \"separate_mmt\" is the magic preference
+setup (the mating cue is separate from the hybrid survival loci), \"separate_fmt\" is the
+magic cue setup, \"separate_hst\" is assortative mating by matching with a separate hybrid
+survival trait, and \"low_reject\"/\"high_reject\" add a search cost of 1%/5% per rejected male.
+"""
 global set_names = ["full_pleiotropy", "no_pleiotropy", "separate_mmt", "separate_fmt",
 	"separate_hst", "low_reject_full_pleiotropy", "high_reject_full_pleiotropy",
 	"low_reject_no_pleiotropy", "high_reject_no_pleiotropy",
 	"low_reject_separate_fmt", "high_reject_separate_fmt"]
 
+"""
+	JobParams
+
+The parameters for a single simulation run, as passed to [`job`](@ref). The fields match the
+arguments of [`run_one_HZAM_sim`](@ref), with `sc` the per-rejection search cost and
+`filename` the path where the outcome is saved.
+"""
 struct JobParams
 	w_hyb::Real
 	S_AM::Real
@@ -48,24 +59,28 @@ struct JobParams
 end
 
 """
-	run_HZAM_sets_complete_three_loci(;
+	run_HZAM_sets_complete_three_loci(run_name::String;
 		set_numbers::Union{UnitRange{<:Integer}, Vector{<:Integer}} = 1:9,
 		w_hyb_set_of_run::Union{UnitRange{<:Real}, Vector{<:Real}} = w_hyb_set,
 		S_AM_set_of_run::Union{UnitRange{<:Real}, Vector{<:Real}} = S_AM_set,
 		max_generations::Integer = 1500,
 		K_total::Integer = 20000,
+		cline_width_loci = "mmt",
 	)
 
-Run the main set of simulations with three loci per trait and save the outcomes to `results_folder`.
+Run the main set of simulations with three loci per trait and save the outcomes to 
+`HZAM-J_2D_results/<run_name>_three_loci`.
 
 # Arguments
 
+- `run_name::String`: the name of the run, used to name the output folder.
 - `set_numbers::Union{UnitRange{<:Integer}, Vector{<:Integer}}`: which sets to run (the sets 
 are full pleiotropy, no pleiotropy, magic cue, magic preference, etc.).
 - `w_hyb_set_of_run::Union{UnitRange{<:Real}, Vector{<:Real}}`: which w_hyb values to use.
 - `S_AM_set_of_run::Union{UnitRange{<:Real}, Vector{<:Real}}`: which S_AM values to use.
 - `max_generations::Integer`: how many generations to run the simulations for.
 - `K_total::Integer`: the carrying capacity of the simulated range.
+- `cline_width_loci`: either "mmt" or "fmt"; the trait whose cline width is tracked.
 """
 function run_HZAM_sets_complete_three_loci(run_name::String;
 	set_numbers::Union{UnitRange{<:Integer}, Vector{<:Integer}} = 1:9,
@@ -112,7 +127,7 @@ end
 
 
 """
-	run_HZAM_sets_complete_one_locus(;
+	run_HZAM_sets_complete_one_locus(run_name;
 		set_numbers::Union{UnitRange{<:Integer}, Vector{<:Integer}} = 1:9,
 		w_hyb_set_of_run::Union{UnitRange{<:Real}, Vector{<:Real}} = w_hyb_set,
 		S_AM_set_of_run::Union{UnitRange{<:Real}, Vector{<:Real}} = S_AM_set,
@@ -120,10 +135,12 @@ end
 		K_total::Integer = 20000,
 	)
 
-Run the main set of simulations with one locus per trait and save the outcomes to `results_folder`.
+Run the main set of simulations with one locus per trait and save the outcomes to 
+`HZAM-J_2D_results/<run_name>_one_locus`.
 
 # Arguments
 
+- `run_name`: the name of the run, used to name the output folder.
 - `set_numbers::Union{UnitRange{<:Integer}, Vector{<:Integer}}`: which sets to run (the sets 
 are full pleiotropy, no pleiotropy, magic cue, magic preference, etc.).
 - `w_hyb_set_of_run::Union{UnitRange{<:Real}, Vector{<:Real}}`: which w_hyb values to use.
@@ -173,24 +190,28 @@ function run_HZAM_sets_complete_one_locus(run_name;
 end
 
 """
-	run_HZAM_sets_complete_nine_loci(;
+	run_HZAM_sets_complete_nine_loci(run_name;
 		set_numbers::Union{UnitRange{<:Integer}, Vector{<:Integer}} = 1:9,
 		w_hyb_set_of_run::Union{UnitRange{<:Real}, Vector{<:Real}} = w_hyb_set,
 		S_AM_set_of_run::Union{UnitRange{<:Real}, Vector{<:Real}} = S_AM_set,
 		max_generations::Integer = 1500,
 		K_total::Integer = 20000,
+		cline_width_loci = "mmt",
 	)
 
-Run the main set of simulations with nine loci per trait and save the outcomes to `results_folder`.
+Run the main set of simulations with nine loci per trait and save the outcomes to 
+`HZAM-J_2D_results/<run_name>_nine_loci`.
 
 # Arguments
 
+- `run_name`: the name of the run, used to name the output folder.
 - `set_numbers::Union{UnitRange{<:Integer}, Vector{<:Integer}}`: which sets to run (the sets 
 are full pleiotropy, no pleiotropy, magic cue, magic preference, etc.).
 - `w_hyb_set_of_run::Union{UnitRange{<:Real}, Vector{<:Real}}`: which w_hyb values to use.
 - `S_AM_set_of_run::Union{UnitRange{<:Real}, Vector{<:Real}}`: which S_AM values to use.
 - `max_generations::Integer`: how many generations to run the simulations for.
 - `K_total::Integer`: the carrying capacity of the simulated range.
+- `cline_width_loci`: either "mmt" or "fmt"; the trait whose cline width is tracked.
 """
 function run_HZAM_sets_complete_nine_loci(run_name;
 	set_numbers::Union{UnitRange{<:Integer}, Vector{<:Integer}} = 1:9,
@@ -236,9 +257,18 @@ function run_HZAM_sets_complete_nine_loci(run_name;
 end
 
 """
-	categorize(outcome)
+	categorize(outcome; categorization_loci = "mmt")::Integer
 
-Classify the simulation outcome into one of six outcome types based on the cline width, bimodality, and population overlap.
+Classify a simulation outcome using the trait given by `categorization_loci` ("mmt" for the 
+mating cue, "fmt" for the mating preference). Return:
+
+1. bimodal hybrid zone (0.5 ≤ bimodality ≤ 0.95)
+2. unimodal hybrid zone (bimodality < 0.5)
+3. narrow overlap zone (bimodality > 0.95, overlap < 0.3)
+4. broad overlap zone (bimodality > 0.95, overlap ≥ 0.3)
+5. blended (see [`is_blended`](@ref))
+6. extinction (see [`is_one_species_extinct`](@ref))
+7. no outcome (`outcome` is `missing`)
 """
 function categorize(outcome; categorization_loci = "mmt")::Integer
 	# if there is no simulation outcome return 7 (not one of the 6 outcome types)
@@ -261,7 +291,7 @@ function categorize(outcome; categorization_loci = "mmt")::Integer
 		return 5
 	end
 
-	# calculate the percentage of the simulated range occupied by both populations
+	# calculate the proportion of the simulated range occupied by both populations
 	overlap = Population.calc_species_overlap(
 		outcome.population_data.population,
 		0.03,
@@ -286,7 +316,9 @@ end
 """
 	is_one_species_extinct(outcome::HZAM.DataAnalysis.OutputData; categorization_loci = "mmt")::Bool
 
-Determine if the simulation outcome shows the extinction of one population.
+Determine if one parental phenotype has gone extinct: at the end of the simulation, one 
+parental phenotype is absent and the other makes up more than half of the population. 
+Parental phenotypes are trait values within 0.1 of 0 or 1.
 """
 function is_one_species_extinct(outcome; categorization_loci = "mmt")::Bool
 	# phenotype_counts stores the number of individuals with each categorization_loci phenotype for each generation
@@ -313,10 +345,15 @@ end
 	is_blended(outcome::HZAM.DataAnalysis.OutputData)::Bool
 
 Determine if a simulation outcome is blended.
+
+An outcome with bimodality > 0.95 is never blended. Otherwise it is blended if the cline 
+width ever exceeded 1 (the width of the range), or if a Mann-Kendall test finds an 
+increasing trend in the cline width over the measurements from the 11th onward (generations 
+550 to 1500 in a 1500-generation run).
 """
 function is_blended(outcome)::Bool
 	# Simulation outcomes with bimodality>0.95 are not blended. Otherwise they are if the 
-	# cline width ever excedes the width of the simulated range.
+	# cline width ever exceeds the width of the simulated range.
 	if outcome.bimodality > 0.95
 		return false
 	elseif maximum(outcome.hybrid_zone_width) > 1
@@ -344,26 +381,31 @@ end
 		dir::String;
 		intrinsic_R::Real = 1.1, K_total::Int = 20000, max_generations::Int = 1500,
 		survival_fitness_method::String = "epistasis", sigma_disp = 0.03,
+		cline_width_loci = "mmt",
 	)
 
-Run the simulation for the given combinations of hybrid fitness and assortative mating 
-strength and store the outcome of each simulation in a JLD2 file.
+Run the simulation for every combination of hybrid fitness and assortative mating 
+strength and store the outcome of each simulation in a JLD2 file in `dir/set_name`.
 
 # Arguments
 - `set_name::String`: the name assigned to the set of simulations.
-- `intrinsic_R::Real`: the intrinsic growth rate.
-- `K_total::Integer=20000`: the carrying capacity of the environment.
-- `max_generations::Integer=1500`: the number of generations that the simulation will run.
-- `total_loci::Integer=6`: the total number of loci in the genome.
-- `female_mating_trait_loci=1:3`: the loci specifying the female's mate preference.
-- `male_mating_trait_loci=1:3`: the loci specifying the male's mating trait.
-- `hybrid_survival_loci=1:3`: the loci specifying the probability of survival to adulthood.
-- `survival_fitness_method:String="epistasis"`: the method used to calculate the probability 
-of survival to adulthood.
-- `per_reject_cost=0`: the fitness loss of female per male rejected (due to search time, 
-etc.). Can take values of 0 to 1.
-- `sigma_disp=0.05`: the standard deviation of the normal distribution determining how far 
+- `total_loci::Int`: the total number of loci in the genome.
+- `female_mating_trait_loci`: the loci specifying the female's mate preference.
+- `male_mating_trait_loci`: the loci specifying the male's mating cue.
+- `hybrid_survival_loci`: the loci specifying the probability of survival to adulthood.
+- `per_reject_cost::Real`: the fitness loss of a female per male rejected (due to search 
+time, etc.). Can take values of 0 to 1.
+- `w_hyb_set`: the hybrid fitness values to run.
+- `S_AM_set`: the assortative mating strengths to run.
+- `dir::String`: the parent folder for the output.
+- `intrinsic_R::Real=1.1`: the intrinsic growth rate.
+- `K_total::Int=20000`: the carrying capacity of the environment.
+- `max_generations::Int=1500`: the number of generations that the simulation will run.
+- `survival_fitness_method::String="epistasis"`: the method used to calculate the 
+probability of survival to adulthood.
+- `sigma_disp=0.03`: the standard deviation of the normal distribution determining how far 
 offspring will disperse from their mothers.
+- `cline_width_loci="mmt"`: either "mmt" or "fmt"; the trait whose cline width is tracked.
 """
 function run_HZAM_set(
 	set_name::String,
@@ -427,6 +469,11 @@ function run_HZAM_set(
 	end # of w_hyb loop   
 end
 
+"""
+	job(params::JobParams)
+
+Run one simulation with the given parameters and save the outcome to `params.filename`.
+"""
 function job(params::JobParams)
 	println("Beginning: $(params.run_name)")
 	# run one simulation by calling the function defined above:
@@ -456,21 +503,14 @@ function job(params::JobParams)
 end
 
 
-"""
-	set_results_folder(dir::String)
-
-Set the output parent directory for all methods in summarize_data.jl.
-"""
-function set_results_folder(dir::String)
-	global results_folder = mkpath(dir)
-end
 
 
 """
 	read_directory(dir::String, set::String)
 
-Load the data from each simulation output style in each run folder in the given directory 
-for the given simulation set (i.e. "full_pleiotropy").
+Load the simulation outcomes for the given simulation set (e.g. "full_pleiotropy") from 
+every run folder in the given directory. Return one outcome array per run folder (see 
+[`load_from_folder`](@ref)).
 """
 function read_directory(dir::String, set::String)
 	input_folders = readdir(dir, join = true)
@@ -520,258 +560,14 @@ function load_from_folder(dir::String)
 end
 
 """
-	plot_fitnesses(fitnesses::Vector{<:Dict})
+	calc_extinction_frequencies()
 
-Produce a plot of fitnesses per phenotype over time.
-
-# Arguments
-- `fitnesses::Vector{<:Dict}`: number of offspring per phenotype each generation.
+Count how many of the first three runs (`Run3_three_loci_1` to `_3` in 
+`HZAM-J_2D_results_categorized/mmt_three_loci`) ended in extinction, for every simulation 
+setup and parameter combination. Return the totals as an array indexed by hybrid fitness 
+(rows, `w_hyb_set`) and assortative mating strength (columns, `S_AM_set`). Used for the 
+extinction frequencies reported in the paper.
 """
-function plot_fitnesses(fitnesses::Vector{<:Dict})
-	dir = mkpath(string(results_folder, "/plots/"))
-	@save string(dir, "fitness.jld2") fitnesses
-	generations = collect(eachindex(fitnesses))
-	num_generations = length(generations)
-	phenotypes = collect(keys(fitnesses[1]))
-	num_phenotypes = length(fitnesses[1])
-	xs = vcat([fill(gen, num_phenotypes) for gen in eachindex(fitnesses)]...)
-	ys = vcat([collect(keys(f)) for f in fitnesses]...)
-	zs = vcat([collect(values(f)) for f in fitnesses]...)
-
-	"""
-	Determines which phenotype has the highest fitness each generation.
-	"""
-	function maximum_fitness()
-		return map(
-			f -> reduce((x, y) -> f[x] ≥ f[y] ? x : y, keys(f)),
-			fitnesses,
-		)
-	end
-
-	"""
-	Compute the running average of the fitnesses for a given phenotype.
-	"""
-	function average_fitness(phenotype)
-		n = 10
-		average_fitnesses = []
-		for i in eachindex(fitnesses)
-			fitness_values =
-				[fitnesses[j][phenotype] for j in i:min(length(fitnesses), i+n-1)]
-			push!(average_fitness, mean(fitness_values))
-		end
-		return average_fitnesses
-	end
-
-	fig = Figure(resolution = (1800, 1200), figure_padding = 60)
-	ax = Axis(fig[1, 1], xlabel = "generation", ylabel = "phenotype")
-	scatter!(ax, xs, ys)
-	display(fig)
-	display(heatmap(xs, ys, zs, colormap = :grayC))
-	readline()
-end
-
-"""
-	plot_population_tracking_data(filepath::String)
-
-Create plots of the population size, hybrid zone width, hybrid index, and population overlap 
-vs time.
-
-# Arguments
-- `filepath::String`:: the filepath for the file containing the outcome of the simulation.
-"""
-function plot_population_tracking_data(filepath::String)
-	@load filepath outcome
-	population_tracking_data = outcome.population_tracking_data
-	sim_params = outcome.sim_params
-
-	overlaps = [t.overlap for t in population_tracking_data]
-	hybridity = [t.hybridity for t in population_tracking_data]
-	widths = [t.width for t in population_tracking_data]
-	populations = [t.population_size for t in population_tracking_data]
-
-	xs = collect(eachindex(population_tracking_data))
-	ax = Vector(undef, 4)
-	points = Vector(undef, 4)
-
-	fontsize_theme = Theme(fontsize = 40)
-	set_theme!(fontsize_theme)  # set the standard font size
-	fig = Figure(resolution = (1800, 1200), figure_padding = 60)
-	# create the axis and labels
-	ax[1] = Axis(
-		fig[1, 1],
-		ylabel = "# individuals",
-		yticklabelsize = 30.0f0,
-	)
-	ax[2] = Axis(
-		fig[2, 1],
-		ylabel = "cline width",
-		limits = ((nothing, nothing), (-0.05, 1.05)),
-	)
-	ax[3] = Axis(
-		fig[3, 1],
-		ylabel = "hybridity",
-		yticklabelsize = 30.0f0,
-	)
-	ax[4] = Axis(
-		fig[4, 1],
-		ylabel = "overlap",
-		xlabel = "generation",
-		limits = ((nothing, nothing), (-0.05, 1.05)),
-	)
-	points[1] = scatter!(ax[1], xs, populations)
-	points[2] = scatter!(ax[2], xs, widths)
-	points[3] = scatter!(ax[3], xs, hybridity)
-	points[4] = scatter!(ax[4], xs, overlaps)
-
-	yspace = 1.5 * maximum(tight_yticklabel_spacing!, [ax[1], ax[2]])
-
-	ax[1].yticklabelspace = yspace
-	ax[2].yticklabelspace = yspace
-	ax[3].yticklabelspace = yspace
-	ax[4].yticklabelspace = yspace
-
-	display(fig)
-
-	readline()
-
-	dir = mkpath(string(results_folder, "/plots/"))
-
-	save(string(
-		dir,
-		"_S_AM",
-		sim_params.S_AM,
-		"_w_hyb",
-		sim_params.w_hyb,
-		".png",
-		fig,
-	))
-
-	readline()
-end
-
-"""
-	summarize_gene_correlations(source_dir::String; filename="gene_correlations")
-
-Create plots of the gene correlations between different traits vs S_AM and w_hyb for 
-different combinations of the same loci controlling different traits.
-
-source_dir should point to a folder containing magic_preference.jld2, magic_cue.jld2, 
-search_cost.jld2, and no_magic.jld2. Each file should contain an outcome array from a 
-simulation set.
-
-# Arguments
-- `source_dir::String`: the folder where the outcomes of all the simulations are stored.
-- `file_name="gene_correlations`: the name of the image file for the plot. 
-"""
-function summarize_gene_correlations(source_dir::String; filename = "gene_correlations")
-	names = ["magic_preference", "magic_cue", "search_cost", "no_magic"]
-	xlabelnames = ["Female mating trait", "Male mating trait", "Neutral trait"]
-	ylabelnames = ["Magic preference", "Magic cue", "Search cost", "No pleiotropy"]
-	xlabels = []
-	ylabels = []
-	correlations = Matrix(undef, 4, 3)
-
-	magic_loci = [[1, 5], [3, 5], [5, 6], [5, 6]]
-	fmt_loci = [[2], 1:2, 1:2, 1:2]
-	mmt_loci = [3:4, [4], 3:4, 3:4]
-	neutral_loci = [6:9, 6:9, 7:10, 7:10]
-
-	for i in 1:4
-		filename = string(source_dir, "/", names[i], ".jld2")
-		@load filename sim_params outcome_array
-		correlations[i, 1] =
-			vcat(map(
-				genotypes -> DataAnalysis.calc_trait_correlation(
-					genotypes,
-					magic_loci[i],
-					fmt_loci[i],
-				),
-				outcome_array,
-			)...)
-
-		correlations[i, 2] =
-			vcat(map(
-				genotypes -> DataAnalysis.calc_trait_correlation(
-					genotypes,
-					magic_loci[i],
-					mmt_loci[i],
-				),
-				outcome_array,
-			)...)
-
-		correlations[i, 3] =
-			vcat(map(
-				genotypes -> DataAnalysis.calc_trait_correlation(
-					genotypes,
-					magic_loci[i],
-					neutral_loci[i],
-				),
-				outcome_array,
-			)...)
-
-	end
-
-	w_hyb_set = string.([0.95, 0.9, 0.7, 0.5])
-	S_AM_set = string.([1, 10, 100, 1000])
-	xticks = [4, 3, 2, 1]
-	yticks = [1, 2, 3, 4]
-
-	xs = vcat(fill(xticks, 4)...)
-	ys = vcat([fill(s, 4) for s in yticks]...)
-
-	ax = Matrix(undef, 4, 4)
-	hm = Matrix(undef, 4, 4)
-
-
-	fontsize_theme = Theme(fontsize = 25)
-	set_theme!(fontsize_theme)  # this sets the standard font size
-
-	fig = Figure(
-		resolution = (1800, 1200),
-		figure_padding = 60,
-		colorrange = (0, 1),
-		colormap = :curl,
-	)
-
-	println(correlations)
-
-	for j in 1:4
-		for i in 1:3
-			ax[j, i] = Axis(
-				fig[j, i],
-				xlabel = "w_hyb",
-				ylabel = "S_AM",
-				xticks = (xticks, w_hyb_set),
-				yticks = (yticks, S_AM_set),
-				xticklabelsize = 20,
-				yticklabelsize = 20,
-				xlabelsize = 15,
-				ylabelsize = 15,
-			)
-			hm[j, i] = heatmap!(ax[j, i], xs, ys, correlations[j, i], colorrange = (-1, 1))
-			println(correlations[j, i][16])
-		end
-		println("")
-	end
-
-	for i in 1:3
-		push!(xlabels, Label(fig[0, i], xlabelnames[i], tellwidth = false))
-	end
-
-	for i in 1:4
-		push!(
-			ylabels,
-			Label(fig[i, 0], ylabelnames[i], rotation = pi / 2, tellheight = false),
-		)
-	end
-
-	Colorbar(fig[:, 4], hm[1, 1], label = "Pearson coefficient", ticklabelsize = 15)
-	display(fig)
-	dir = mkpath(string(results_folder, "/plots/"))
-	save(string(dir, "/", filename, ".png"), fig)
-	readline()
-end
-
 function calc_extinction_frequencies()
 	extinctions_array = Array{Integer, 2}(
 		undef, length(w_hyb_set), length(S_AM_set),
@@ -803,83 +599,18 @@ function calc_extinction_frequencies()
 	return extinctions_array
 end
 
-function calc_overlap_difference(folder1, folder2)
-	overlap_outcomes1 = 0
-
-	overlap_outcomes2 = 0
-
-	for i in 1:3
-		source_dir = "HZAM-J_2D_results_categorized/mmt_three_loci/Run3_three_loci_$i"
-		files = readdir(source_dir)
-
-		@load string(source_dir, "/", folder1) outcome_array
-		outcome_array1 = outcome_array
-
-		@load string(source_dir, "/", folder2) outcome_array
-		outcome_array2 = outcome_array
-
-		overlap_outcomes1 += count(x->x == 4, outcome_array1)
-		overlap_outcomes2 += count(x->x == 4, outcome_array2)
-
-
-		@load string(source_dir, "/", folder1) parameters_array
-
-		for j in eachindex(parameters_array)
-			if parameters_array[j].S_AM == 300
-				if outcome_array1[j]==4
-					overlap_outcomes1 += 1
-				end
-
-				if outcome_array2[j] == 4
-					overlap_outcomes2 += 1
-				end
-			end
-		end
-	end
-
-	return overlap_outcomes1 / overlap_outcomes2
-end
-
-function calc_outcome_frequencies(outcome; S_AM_range = 1:8, w_hyb_range = 1:13)
-	folders = [
-		"full_pleiotropy",
-		"separate_hst",
-		"separate_mmt",
-		"separate_fmt",
-		"low_reject_separate_fmt",
-		"high_reject_separate_fmt",
-		"no_pleiotropy",
-		"low_reject_no_pleiotropy",
-		"high_reject_no_pleiotropy",
-	]
-
-	function calc_outcome_frequency(folder)
-		outcomes = 0
-		extinction_outcomes = 0
-		for i in 1:3
-			source_dir = "HZAM-J_2D_results_categorized/mmt_three_loci/Run3_three_loci_$i"
-			@load "$source_dir/$folder.JLD2" outcome_array
-			@load "$source_dir/$folder.JLD2" parameters_array
-			outcome_array = outcome_array[w_hyb_range, S_AM_range]
-			parameters_array = parameters_array[w_hyb_range, S_AM_range]
-			outcomes += length(outcome_array)
-			extinction_outcomes += count(x->x==outcome, outcome_array)
-		end
-
-		return extinction_outcomes / outcomes
-	end
-
-	return Dict(zip(folders, map(x->calc_outcome_frequency(x), folders)))
-end
-
 """
 	extract_data(source_folder::String, source_setup::String, output_folder::String, categorization_loci::String)
 
-Load all of the simulation outcomes in a folder and condense the data by removing anything not used in the paper.
+Load all of the simulation outcomes in a folder and condense the data by removing anything 
+not used in the paper. Saves `outcome_array` (the category from [`categorize`](@ref)), 
+`parameters_array`, `overlap_array`, and `bimodality_array`, each indexed by hybrid fitness 
+(rows, `w_hyb_set`) and assortative mating strength (columns, `S_AM_set`), to 
+`output_folder/source_setup.JLD2`.
 
 # Arguments
 - `source_folder::String`: the folder where the simulation outcomes are stored
-- `source_setup::String`: the simulation setup of interest (i.e. "no_pleiotropy)
+- `source_setup::String`: the simulation setup of interest (e.g. "no_pleiotropy")
 - `output_folder::String`: where the output is to be stored
 - `categorization_loci::String`: whether mmt or fmt is used for categorizing outcomes
 """
@@ -948,6 +679,78 @@ function extract_data(source_folder::String, source_setup::String, output_folder
 end
 
 """
+	extract_search_cost_data(
+		source_folder::String,
+		source_setup::String,
+		output_folder::String,
+		categorization_loci::String;
+		sc_set = [0.0, 0.001, 0.003, 0.01, 0.02, 0.05, 0.1],
+		S_AM_set = [3, 10, 30, 100, 300, 1000],
+	)
+
+Like [`extract_data`](@ref), but for simulation sets that vary the search cost instead of 
+the hybrid fitness (as in the search cost supplement). The saved arrays are indexed by 
+search cost (rows, `sc_set`) and assortative mating strength (columns, `S_AM_set`).
+
+# Arguments
+- `source_folder::String`: the folder where the simulation outcomes are stored
+- `source_setup::String`: the simulation setup of interest (e.g. "multivariate_preference_w_hyb_09_1")
+- `output_folder::String`: where the output is to be stored
+- `categorization_loci::String`: whether mmt or fmt is used for categorizing outcomes
+- `sc_set`: the search costs (per rejected male) used in the simulation set
+- `S_AM_set`: the assortative mating strengths used in the simulation set
+"""
+function extract_search_cost_data(
+	source_folder::String,
+	source_setup::String,
+	output_folder::String,
+	categorization_loci::String;
+	sc_set = [0.0, 0.001, 0.003, 0.01, 0.02, 0.05, 0.1],
+	S_AM_set = [3, 10, 30, 100, 300, 1000],
+)
+	source_dir = string(source_folder, "/", source_setup)
+	files = readdir(source_dir)
+
+	outcome_array = fill!(Array{Integer, 2}(undef, length(sc_set), length(S_AM_set)), 7)
+	parameters_array = Array{Union{DataAnalysis.SimParams, Missing}, 2}(
+		missing, length(sc_set), length(S_AM_set),
+	)
+	overlap_array = Array{Union{Real, Missing}, 2}(missing, length(sc_set), length(S_AM_set))
+	bimodality_array = Array{Union{Real, Missing}, 2}(missing, length(sc_set), length(S_AM_set))
+
+	for file in files
+		path = string(source_dir, "/", file)
+		if occursin(".jld2", path)
+			@load path outcome
+
+			if categorization_loci == "fmt"
+				loci = outcome.sim_params.female_mating_trait_loci
+			else
+				loci = outcome.sim_params.male_mating_trait_loci
+			end
+
+			i = indexin(outcome.sim_params.per_reject_cost, sc_set)[1]
+			j = indexin(outcome.sim_params.S_AM, S_AM_set)[1]
+			if isnothing(i) || isnothing(j)
+				continue # parameter combination not in the requested sets
+			end
+
+			outcome_array[i, j] = categorize(outcome; categorization_loci)
+			parameters_array[i, j] = outcome.sim_params
+			overlap_array[i, j] = Population.calc_species_overlap(
+				outcome.population_data.population,
+				0.03,
+				0.01,
+				loci,
+			)[1]
+			bimodality_array[i, j] = DataAnalysis.calc_bimodality(outcome.population_data, loci)
+		end
+	end
+	results_folder = mkpath(output_folder)
+	@save string(results_folder, "/", source_setup, ".JLD2") outcome_array parameters_array overlap_array bimodality_array
+end
+
+"""
 	extract_all(source_dir::String, output_dir::String; set_numbers::Union{UnitRange{<:Integer}, Vector{<:Integer}} = 1:9, categorization_loci = "mmt")
 
 Condense all of the simulation results data into a format easier to work with.
@@ -956,7 +759,7 @@ Condense all of the simulation results data into a format easier to work with.
 - `source_dir::String`: the directory storing the simulation outcomes
 - `output_dir::String`: the output directory to be created
 - `set_numbers::Union{UnitRange{<:Integer}, Vector{<:Integer}} = 1:9`: the simulation setups used
-- `categorization_loci = "mmt"`: the loci used to categorized simulation outcomes (either "fmt" or "mmt")
+- `categorization_loci = "mmt"`: the loci used to categorize simulation outcomes (either "fmt" or "mmt")
 """
 function extract_all(source_dir::String, output_dir::String; set_numbers::Union{UnitRange{<:Integer}, Vector{<:Integer}} = 1:9, categorization_loci = "mmt")
 	input_folders = readdir(source_dir)
@@ -973,13 +776,18 @@ end
 """
 	first_to_three(source_dir::String, output_dir::String; set_numbers::Union{UnitRange{<:Integer}, Vector{<:Integer}} = 1:9, categorization_loci = "mmt")
 
-Check if any parameter setups have not resulted in three of the same outcome type and run another round of simulations for those parameter setups.
+For each parameter combination, check whether any outcome type has occurred at least three 
+times across the runs in `source_dir`. Run one more simulation for every combination where 
+none has, saving the outcomes to `output_dir`. Return true if every combination already 
+had an outcome type occurring three times. Saved outcomes do not record the mating 
+preference type or survival fitness method, so new runs use the defaults ("additive" and 
+"epistasis").
 
 # Arguments
 - `source_dir::String`: the directory storing the simulation outcomes
 - `output_dir::String`: the output directory to be created
 - `set_numbers::Union{UnitRange{<:Integer}, Vector{<:Integer}} = 1:9`: the simulation setups used
-- `categorization_loci = "mmt"`: the loci used to categorized simulation outcomes (either "fmt" or "mmt")
+- `categorization_loci = "mmt"`: the loci used to categorize simulation outcomes (either "fmt" or "mmt")
 """
 function first_to_three(source_dir::String, output_dir::String; set_numbers::Union{UnitRange{<:Integer}, Vector{<:Integer}} = 1:9, categorization_loci = "mmt")
 	completed = true
@@ -988,11 +796,17 @@ function first_to_three(source_dir::String, output_dir::String; set_numbers::Uni
 
 	S_AM_set = [1, 3, 10, 30, 100, 300, 1000, Inf]
 
+	# Return the first outcome type to occur three times in `outcomes` (7 if none). Here it
+	# only matters whether some type has occurred three times, which decides whether another
+	# run is needed; the figures use the same rule to choose the outcome shown.
 	function first_to_three(outcomes)
-		for i in 1:6
-			occurences = count(x->x==i, outcomes)
-			if occurences ≥ 3
-				return i
+		occurences = zeros(Int, 6)
+		for outcome in outcomes
+			if !ismissing(outcome) && outcome in 1:6
+				occurences[outcome] += 1
+				if occurences[outcome] == 3
+					return outcome
+				end
 			end
 		end
 		return 7
@@ -1008,6 +822,8 @@ function first_to_three(source_dir::String, output_dir::String; set_numbers::Uni
 		first_to_three_outcome_array = first_to_three.([getindex.(categorized_outcome_arrays, i) for i in CartesianIndices(outcome_arrays[1])])
 
 		indices = findall(x->x==7, first_to_three_outcome_array)
+		# skip parameter combinations with no saved runs (their parameters are unknown)
+		filter!(i -> any(a -> !ismissing(a[i]), outcome_arrays), indices)
 
 		println(indices)
 		if length(indices) > 0
@@ -1019,7 +835,8 @@ function first_to_three(source_dir::String, output_dir::String; set_numbers::Uni
 			w_hyb = w_hyb_set[i[1]]
 			S_AM = S_AM_set[i[2]]
 
-			sample = outcome_arrays[1][i]
+			# use the parameters of any saved run for this parameter combination
+			sample = first(skipmissing(getindex.(outcome_arrays, Ref(i))))
 
 			run_name =
 				string(
@@ -1044,7 +861,7 @@ function first_to_three(source_dir::String, output_dir::String; set_numbers::Uni
 				per_reject_cost = sample.sim_params.per_reject_cost,
 				sigma_disp = sample.sim_params.sigma_disp,
 				do_plot = false,
-				cline_width_loci,
+				cline_width_loci = categorization_loci,
 			)
 			println("Ending: $run_name")
 

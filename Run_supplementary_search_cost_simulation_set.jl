@@ -6,17 +6,14 @@ addprocs(4)
 @everywhere begin
 	using Pkg
 	Pkg.activate("HZAM")
+	using JLD2
 	Pkg.instantiate()
 	Pkg.precompile()
 end
 
 @everywhere begin
 	include("HZAM/src/HZAM.jl")
-	include("make_figures/make_main_plot.jl")
 	import .HZAM
-
-	# creates a folder to store the simulation results in
-	HZAM.set_results_folder("HZAM-J_2D_results/NEW_HZAM_RUN/")
 end
 all_jobs = []
 # setups 6 and 7 (low/high search cost with full pleiotropy) are omitted 
@@ -90,6 +87,7 @@ end
 
 function queue_jobs()
 	# One FMT locus
+	#=
 	for i in 1:4
 		setup_search_cost_supplement_set(
 			"three_mmt_one_fmt_w_hyb_09_$i",
@@ -115,14 +113,15 @@ function queue_jobs()
 			w_hyb = 1.0,
 		)
 	end
+	=#
 
 	# Three fmt loci
-	for i in 1:4
+	for i in 1:4#=
 		setup_search_cost_supplement_set(
-			"three_mmt_three_fmt_w_hyb_09_$i",
+			"one_mmt_three_fmt_w_hyb_09_$i",
 			9,
 			1:3,
-			4:6,
+			[4],
 			7:9,
 			sc_set,
 			S_AM_set,
@@ -131,7 +130,7 @@ function queue_jobs()
 		)
 
 		setup_search_cost_supplement_set(
-			"three_mmt_three_fmt_w_hyb_1_$i",
+			"one_mmt_three_fmt_w_hyb_1_$i",
 			9,
 			1:3,
 			4:6,
@@ -141,6 +140,7 @@ function queue_jobs()
 			"HZAM-J_2D_results/supplement";
 			w_hyb = 1.0,
 		)
+			=#
 	end
 
 	# Multivariate preference
@@ -173,6 +173,7 @@ function queue_jobs()
 	end
 end
 
+
 @everywhere function worker(params)
 	for p in params
 		HZAM.job(p)
@@ -196,8 +197,8 @@ close(params)
 end
 
 
-
 #=
+
 # save the data in a condensed format that's easier to work with
 folders = [
 	"three_mmt_one_fmt_w_hyb_09",
@@ -205,7 +206,6 @@ folders = [
 	"three_mmt_three_fmt_w_hyb_09",
 	"three_mmt_three_fmt_w_hyb_1",
 	"multivariate_preference_w_hyb_09",
-	"multivariate_preference_w_hyb_1",
 ]
 
 for i in 1:4
@@ -213,7 +213,13 @@ for i in 1:4
 		extract_data("HZAM-J_2D_results/supplement", "$(folders[j])_$i", "HZAM-J_2D_results_categorized/supplement", "mmt")
 	end
 end
+
+for i in 1:4
+	extract_data("HZAM-J_2D_results/supplement", "multivariate_preference_w_hyb_09_09_$i", "HZAM-J_2D_results_categorized/supplement", "mmt")
+end
 =#
+
+
 
 
 function extract_data(source_folder, source_setup, output_folder, categorization_loci)

@@ -1,7 +1,7 @@
 name = "HZAM"
 uuid = "16db5663-566f-4c99-84a1-b8ea06f61aed"
 version = "0.1.0"
-authors = ["Jack Farley <jackfarley1025@gmail.com>"]
+authors = ["Darren Irwin", "Jack Farley <jackfarley1025@gmail.com>"]
 
 [deps]
 CairoMakie = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"

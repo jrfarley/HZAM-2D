@@ -33,23 +33,28 @@ end
 """
 	new_location(x::Float32, y::Float32, sigma_disp::Real)::Tuple{Float32,Float32}
 
-Compute the location after dispersal of an offspring.
+Compute the location of an offspring after it disperses from its mother.
 
-# Arguments 
+The dispersal distance is drawn from a normal distribution with mean 0 and standard
+deviation `sigma_disp` (capped at 0.99), and the direction is uniformly random. Offspring
+that would land outside the range are reflected back across the range edge.
+
+# Arguments
 
 - `x::Float32`: the x coordinate of the mother
 - `y::Float32`: the y coordinate of the mother
-- `sigma_disp::Real`: the standard deviation in the dispersal distance
+- `sigma_disp::Real`: the standard deviation of the dispersal distance
 """
 function new_location(x::Float32, y::Float32, sigma_disp::Real)::Tuple{Float32, Float32}
 	new_x = -1
 	new_y = -1
-	# Keep generating new locations until there's one that's within the range.
+	# draw a dispersal distance and direction
 	dist = min(sigma_disp * randn(), 0.99)
 	dir = rand() * 2 * pi
 	new_x = x + dist * cos(dir)
 	new_y = y + dist * sin(dir)
 
+	# reflect locations outside the range back inside
 	if new_x >= 1
 		new_x = 2 - new_x
 	elseif new_x < 0
@@ -72,7 +77,7 @@ A Zone stores the genotypes and locations for the individuals contained within
 a subset of the range.
 
 # Fields
-- `genotypes_F::Vector{Matrix{Int8}}`: the female genotypes. rows are alleles (row 1 from mother, row 2 from father) and columns are loci.
+- `genotypes_F::Vector{Matrix{Int8}}`: the female genotypes. Rows are alleles (row 1 from mother, row 2 from father) and columns are loci.
 - `genotypes_M::Vector{Matrix{Int8}}`: the male genotypes.
 - `x_locations_F::Vector{Float32}`: the x coordinates of the females
 - `y_locations_F::Vector{Float32}`: the y coordinates of the females
@@ -101,8 +106,11 @@ a subset of the range.
 
 # Details on behaviour of different constructors
 
-The first constructor sets up the initial locations and genotypes of every 
-individual in the zone.
+The first constructor sets up the initial locations and genotypes of every
+individual in the zone. `starting_N` individuals (half female, half male) are placed
+uniformly at random in the square with lower-left corner (`x_location`, `y_location`) and
+side length `size`. Every individual is homozygous for allele `species` (0 or 1) at every
+locus.
 
 The second constructor creates a new Zone using the genotypes and locations of the 
 offspring.
@@ -184,11 +192,11 @@ calculation efficiency.
 # Fields
 - `population::Matrix{Zone}`: all of the zones (containing the genotypes and locations) in the simulation.
 - `growth_rates_F::Matrix{Vector{Float64}}`: the growth rates of every female for each zone.
-- `ideal_densities::Dict{Tuple{Float32, Float32}, Real}`: the expected local densities, based on geographically even distribution of individuals at carrying capacity.
+- `ideal_densities::Dict{Tuple{Float32, Float32}, Real}`: the expected local densities if individuals were spread evenly at carrying capacity, keyed by location (rounded to 0.01).
 
 # Constructors
 ```julia
-- function PopulationData(
+- PopulationData(
 	K_total::Integer,
 	total_loci::Integer,
 	intrinsic_R::Real,
@@ -208,7 +216,9 @@ calculation efficiency.
 ```
 # Details on behaviour of different constructors
 
-The first constructor sets up the initial population for the simulation.
+The first constructor sets up the initial population for the simulation: `K_total`
+individuals spread evenly over the range, with the left half (x < 0.5) homozygous for
+allele 0 and the right half homozygous for allele 1 at every locus.
 
 The second constructor creates a new PopulationData using the genotypes and locations of the 
 offspring.
@@ -231,7 +241,7 @@ struct PopulationData
 		intrinsic_R::Real,
 		sigma_comp::Real,
 	)
-		# the number of individuals per zone (innitially constant throughout range)
+		# the number of individuals per zone (initially constant throughout range)
 		num_individuals_per_zone = calc_zone_population(K_total)
 
 		# the locations of the zones along an axis
@@ -337,7 +347,16 @@ end
 		loci::Union{UnitRange{<:Integer},Vector{<:Integer}}
 	)
 
-Compute the total overlap between the two species.
+Compute how much of the range is occupied by both parental phenotypes.
+
+Local densities are computed on a 100 × 100 grid of points covering the range. An individual
+counts as parental phenotype A or B if its trait value (the mean allele value at `loci`) is
+within 0.1 of 0 or 1, respectively. A phenotype is present at a point if it makes up more
+than 10% of the local density.
+
+Return a tuple with the proportion of grid points where (1) both parental phenotypes are
+present (the population overlap), (2) non-parental phenotypes are present, (3) phenotype
+A is present, and (4) phenotype B is present.
 
 # Arguments
 - `population::Matrix{Zone}`: the genotypes and locations of all individuals.
@@ -376,7 +395,8 @@ function calc_species_overlap(
 			locations_x = vcat(fill(locations_x, 10)...)
 			locations_y = vcat(fill.(locations_y, Ref(10))...)
 
-			zone_index = CartesianIndex(i, j)
+			# the grid points in this block lie in zone (i + 1, j + 1) (zones are indexed from 1)
+			zone_index = CartesianIndex(i + 1, j + 1)
 			density_A = calc_real_densities(
 				population,
 				zone_index,
@@ -437,10 +457,10 @@ end
 """
 	max_radius_squared(x::Float32, y::Float32, t::Real, max_dist::Real)
 
-Compute the distance from a point along an angle to the limit of the range 
-(defined by x∈[0,1), y∈[0,1)). 
+Compute the squared distance from a point, in the direction of the given angle, to the edge
+of the range (defined by x∈[0,1), y∈[0,1)).
 
-The distance gets cut off at max_dist. Used in calculating the ideal densities.
+The distance is capped at max_dist. Used in calculating the ideal densities.
 
 # Arguments
 - `x::Float32`: the starting x coordinate
@@ -472,27 +492,26 @@ end
 	calc_ideal_densities(
 		K_total::Integer,
 		sigma_comp::Real,
-		x_locations_F::Vector{Float32},
-		y_locations_F::Vector{Float32},
 		max_dist::Real
 	)
 
-Compute expected local densities, based on geographically even distribution of individuals 
-at carrying capacity.
-
+Compute the expected local density at every point of a 101 × 101 grid covering the range
+(spacing 0.01), assuming `K_total` individuals are spread evenly over the range.
 
 Densities are calculated using the following integral:
 
-``K_{total}\\int\\limits_0^{2\\pi}\\int\\limits_0^{0.03} 
+``1 + K_{total}\\int\\limits_0^{2\\pi}\\int\\limits_0^{R(θ)}
 \\exp(-\\frac{r^2}{2σ_{comp}^2})rdrdθ``
 
-where the density function is equal to 0 outside of the range limits.
+where ``R(θ)`` is the distance to the range edge in direction θ, capped at `max_dist`. The
+added 1 accounts for the focal individual, which is included in the real densities computed
+by [`calc_real_densities`](@ref).
 
-# Argument
+Return a dictionary mapping each grid location `(x, y)` to its expected density.
+
+# Arguments
 - `K_total::Integer`: the carrying capacity
 - `sigma_comp::Real`: the standard deviation for the normal curve used in calculating local density.
-- `x_locations_F::Vector{Float32}`: the x coordinates where the ideal density is to be computed.
-- `y_locations_F::Vector{Float32}`: the y coordinates where the ideal density is to be computed.
 - `max_dist::Real`: the cutoff for the furthest away an individual can be and affect the density calculation. Should be 3x sigma_comp.
 """
 function calc_ideal_densities(
@@ -530,7 +549,7 @@ function calc_ideal_densities(
 end
 
 """
-	function calc_squared_distances(
+	calc_squared_distances(
 		x_locations::Vector{Float32},
 		y_locations::Vector{Float32},
 		x::Float32,
@@ -538,17 +557,18 @@ end
 		cutoff::Real
 	)
 
-Compute the squared distances from a set of locations to a single location. Discards 
-distances above the given cutoff.
+Compute the squared distances from a set of locations to a single location `(x, y)`.
+Squared distances that are not below `cutoff` are discarded; pass `cutoff = -1` to keep
+every distance (in the original order).
 
 # Example
 
-```jldoctest
-julia> calc_squared_distances([0.4f0, 0f0, 0.5f0], [0.4f0, 0f0, 0.5f0],0.1)
+```julia
+julia> calc_squared_distances([0.4f0, 0f0, 0.5f0], [0.4f0, 0f0, 0.5f0], 0.4f0, 0.4f0, 0.1)
 2-element Vector{Float32}:
  0.0
  0.019999998
-``` 
+```
 """
 function calc_squared_distances(
 	x_locations::Vector{Float32},
@@ -594,15 +614,22 @@ end
 		loci=[-1]
 	)
 
-Compute the population density at each female's location.
+Compute the local population density at each of the given locations, which must lie in
+the focal zone.
+
+The density at a location is the sum of Gaussian weights `exp(-d^2 / (2 sigma_comp^2))`
+over all individuals within `max_dist` of it, where `d` is the distance to the individual.
+Only individuals in the focal zone and its neighbouring zones are counted.
 
 # Arguments
 - `population::Matrix{Zone}`: the matrix of zones storing all the locations, and genotypes in the simulation.
 - `zone_index::CartesianIndex`: the index of the focal zone.
-- `x_locations_F::Vector{Float32}`: the x coordinates of every female in the focal zone.
-- `y_locations_F::Vector{Float32}`: the y coordinates of every female in the focal zone.
+- `x_locations_F::Vector{Float32}`: the x coordinates where the density is computed (e.g. the locations of the females in the focal zone).
+- `y_locations_F::Vector{Float32}`: the y coordinates where the density is computed.
 - `max_dist::Real`: the distance cutoff for the density calculation.
 - `sigma_comp::Real`: the standard deviation used in the density calculation.
+- `species=-1`: if 0 or 1, only individuals whose trait value at `loci` is within 0.1 of `species` are counted; if -1, every individual is counted.
+- `loci=[-1]`: the loci determining the trait value (only used when `species` is 0 or 1).
 """
 function calc_real_densities(
 	population::Matrix{Zone},
@@ -657,7 +684,12 @@ end
 		ideal_densities::Dict{Tuple{Float32, Float32}, Real}
 	)
 
-Compute the female growth rates assuming no ecological difference.
+Compute the expected number of offspring per individual for every female in the focal zone,
+assuming no ecological differences between individuals.
+
+Growth follows the Beverton-Holt model: `R * K / (K + N * (R - 1))`, where `R` is
+`intrinsic_R`, `N` is the real local density at the female's location, and `K` is the
+ideal local density there.
 
 # Arguments
 - `population::Matrix{Zone}`: the matrix of zones storing all the locations, and genotypes in the simulation.
@@ -694,7 +726,8 @@ function calc_growth_rates(
 	)
 
 	"""
-	Calculate the local growth rates according to discrete time logistic growth equation.
+	Calculate the local growth rates according to the Beverton-Holt model (a discrete-time
+	analogue of logistic growth).
 	"""
 	function logistic_growth_equation(ideal_densities, real_densities)
 		return intrinsic_R .*
@@ -725,10 +758,13 @@ end
 """
 	calc_survival_fitness_hetdisadvantage(genotype::Matrix{<:Integer}, w_hyb::Real)
 
-Compute the survival fitness of an individual according to heterozygosity.
+Compute the survival fitness of an individual according to heterozygosity across all loci.
+
+Each heterozygous locus multiplies fitness by `w_hyb^(1/num_loci)`, so an individual
+heterozygous at every locus has fitness `w_hyb`.
 
 # Arguments
-- `genotype:Matrix{<:Integer}`: the individual's genotype.
+- `genotype::Matrix{<:Integer}`: the individual's genotype.
 - `w_hyb::Real`: the simulation's hybrid fitness value.
 """
 function calc_survival_fitness_hetdisadvantage(
@@ -744,6 +780,25 @@ function calc_survival_fitness_hetdisadvantage(
 end
 
 """
+	calc_survival_fitness_hetdisadvantage(
+		genotype::Matrix{<:Integer},
+		hybrid_survival_loci::Union{UnitRange{<:Integer},Vector{<:Integer}},
+		w_hyb::Real
+	)
+
+Compute the survival fitness according to heterozygosity at the hybrid survival loci only. 
+This method has the same arguments as [`calc_survival_fitness_epistasis`](@ref), so either 
+can be used in the simulation.
+"""
+function calc_survival_fitness_hetdisadvantage(
+	genotype::Matrix{<:Integer},
+	hybrid_survival_loci::Union{UnitRange{<:Integer}, Vector{<:Integer}},
+	w_hyb::Real,
+)::Float32
+	return calc_survival_fitness_hetdisadvantage(genotype[:, hybrid_survival_loci], w_hyb)
+end
+
+"""
 	calc_survival_fitness_epistasis(
 		genotype::Matrix{<:Integer}, 
 		hybrid_survival_loci::Union{UnitRange{<:Integer},Vector{<:Integer}}, 
@@ -751,14 +806,17 @@ end
 		beta::Real=1
 	)
 
-Compute the survival fitness of an individual according to epistasis, with the beta 
-parameter set to one as a default.
+Compute the survival fitness of an individual according to epistasis.
+
+With `h` the mean allele value at the hybrid survival loci, survival fitness is
+`1 - (1 - w_hyb) * (4h(1 - h))^beta`. It equals 1 for parental genotypes (h = 0 or 1) and
+`w_hyb` for individuals with h = 0.5.
 
 # Arguments
-- `genotype:Matrix{<:Integer}`: the individual's genotype.
-- `hybrid_survival_loci::Union{UnitRange{<:Integer},Vector{<:Integer}}`: the loci responsible for heterozygote disadvantage in computing the survival fitness.
+- `genotype::Matrix{<:Integer}`: the individual's genotype.
+- `hybrid_survival_loci::Union{UnitRange{<:Integer},Vector{<:Integer}}`: the loci affecting survival.
 - `w_hyb::Real`: the simulation's hybrid fitness value.
-- `beta::Real`
+- `beta::Real=1`: controls the shape of the fitness curve between h = 0 and h = 0.5.
 """
 function calc_survival_fitness_epistasis(genotype::Matrix{<:Integer},
 	hybrid_survival_loci::Union{UnitRange{<:Integer}, Vector{<:Integer}},

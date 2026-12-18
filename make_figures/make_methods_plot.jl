@@ -1,14 +1,24 @@
+#=
+Make Fig. 1: the location and mating cue of every individual at the end of an example 
+simulation (left), and the mean mating cue and fitted cline along each of the five 
+transects used to measure cline width (right).
+
+Input: HZAM-J_2D_results/example.jld2. Run from the root of the repository.
+Output: figures/methods_fig.eps.
+=#
+
 include("$(dirname(@__DIR__))/HZAM/src/HZAM.jl")
 import .HZAM
 using JLD2 # needed for saving / loading data in Julia format
 using CairoMakie # used for plotting
-using Colors
 
-@load "$(dirname(@__DIR__))/HZAM-J_2D_results/example_simulation_for_fig.jld2" outcome
+CairoMakie.activate!() # HZAM activates GLMakie when it is loaded
 
-print(outcome.bimodality)
-print(outcome.population_overlap)
+@load "$(dirname(@__DIR__))/HZAM-J_2D_results/example.jld2" outcome
+
 pd = outcome.population_data
+
+# combine the females and males of every zone
 
 genotypes = [
 	vcat([d.genotypes_F for d in pd.population]...)
@@ -25,7 +35,7 @@ y_locations = [
 
 hybrid_indices = HZAM.DataAnalysis.calc_traits_additive(genotypes, outcome.sim_params.male_mating_trait_loci)
 
-fig = Figure(resolution = (1600, 1000))
+fig = Figure(size = (1600, 1000))
 # create the axis and labels
 ax = Axis(
 	fig[1, 1],
@@ -37,6 +47,7 @@ ax = Axis(
 	yticklabelsize = 30,
 )
 
+# layout for the transect plots
 g = fig[1, 2] = GridLayout()
 # set the limits for the plotted area
 xlims!(-0.03, 1.03)
@@ -66,7 +77,7 @@ hybrid_index_avgs, sigmoid_curves, widths = HZAM.DataAnalysis.calc_transects(
 
 sigmoid_axis = []
 
-# add plot for each of the 5 transects
+# add a plot for each of the 5 transects, with y = 0.1 at the bottom
 for i in 1:5
 	push!(
 		sigmoid_axis,
@@ -93,6 +104,7 @@ for i in 1:5
 		linewidth = 10,
 		color = (:gray, 0.5))
 	text!(
+		sigmoid_axis[i],
 		Point.(0.1, 0.8),
 		text = "𝑦 = $(y_coords[i])",
 		align = (:center, :center),
@@ -109,4 +121,4 @@ colsize!(fig.layout, 2, Relative(3 / 7))
 
 display(fig)
 
-save(string("$(dirname(@__DIR__))/figures/methods_fig1.png"), fig)
+save(string("$(dirname(@__DIR__))/figures/methods_fig.eps"), fig)

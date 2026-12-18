@@ -12,19 +12,19 @@ end
 
 @everywhere begin
 	include("HZAM/src/HZAM.jl")
-	include("make_figures/make_main_plot.jl")
 	import .HZAM
-
-	# creates a folder to store the simulation results in
-	HZAM.set_results_folder("HZAM-J_2D_results/NEW_HZAM_RUN/")
 end
+
+# the simulation outcomes are saved in run_dir
+run_name = "NEW_HZAM_RUN"
+run_dir = "HZAM-J_2D_results/$run_name"
 
 # setups 6 and 7 (low/high search cost with full pleiotropy) are omitted 
 set_numbers = [1, 2, 3, 4, 5, 8, 9, 10, 11]
 
 # run 3 replicates of each simulation setup
 for replicate in 1:3
-	HZAM.run_HZAM_sets_complete_nine_loci("replicate_$replicate"; set_numbers)
+	HZAM.run_HZAM_sets_complete_nine_loci("$run_name/replicate_$replicate"; set_numbers)
 end
 
 
@@ -34,9 +34,9 @@ global replicate = 4
 # continue running simulations until each set of simulation parameters has an outcome 
 # type that has occurred 3 times
 while !completed
-	completed = HZAM.first_to_three(HZAM.results_folder, "replicate_$replicate"; set_numbers, categorization_loci = "mmt")
+	global completed = HZAM.first_to_three(run_dir, "$run_dir/replicate_$replicate"; set_numbers, categorization_loci = "mmt")
 	global replicate += 1
 end
 
 # save the data in a condensed format that's easier to work with
-HZAM.extract_all("HZAM-J_2D_results/NEW_HZAM_RUN", "HZAM-J_2D_results_categorized/NEW_HZAM_RUN"; set_numbers = [1, 2, 3, 4, 5, 8, 9, 10, 11])
+HZAM.extract_all(run_dir, "HZAM-J_2D_results_categorized/$run_name"; set_numbers)

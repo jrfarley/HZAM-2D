@@ -21,11 +21,11 @@ end
 		neighbourhood_size::Float32
 	)
 
-Find the index of the closest male within an area covering multiple zones from a list of 
-eligible males. 
+Find the eligible male closest to the given location, searching the given zones and
+ignoring males farther away than `neighbourhood_size`.
 
-Return both the male index and its zone index. Return -1 for both values if 
-no eligible male is found.
+Return the male's index within his zone and the index of that zone. Return -1 for both
+values if no eligible male is found.
 
 # Arguments
 - `zones::Matrix{Population.Zone}`: the matrix storing the population data for each zone.
@@ -90,12 +90,13 @@ end
 		y_location_mother::Float32
 	)
 
-Find the index of the closest male within a single zone from a list of eligible males.
+Find the eligible male closest to the given location within a single zone, and return his
+index.
 
 # Arguments
 - `elig_M::Vector{<:Integer}`: the indices of all the eligible males.
 - `x_locations_M::Vector{Float32}`: the x coordinates of all the males in the zone.
-- `y_locations_M::Vector{Float32}`: the x coordinates of all the males in the zone.
+- `y_locations_M::Vector{Float32}`: the y coordinates of all the males in the zone.
 - `x_location_mother::Float32`: the x coordinate from which the males' distances are computed.
 - `y_location_mother::Float32`: the y coordinate from which the males' distances are computed.
 """
@@ -126,17 +127,18 @@ end
 		male_mating_trait_loci
 	)
 
-Compare the male's mating trait with the female mating trait to determine the match strength 
-along a Gaussian acceptance curve. 
+Compute the probability that the female accepts the male (the match strength).
 
-The acceptance curve is bounded between 0 and 1.
+The female's preference and the male's cue are each the mean allele value across their
+loci (additive effects). The match strength is a Gaussian function of the difference
+between them, `exp(-(T_male - T_female)^2 / (2 pref_SD^2))`, so it lies between 0 and 1.
 
 # Arguments
 - `female_genotype::Matrix{<:Integer}`: the genotype of the focal female.
 - `male_genotype::Matrix{<:Integer}`: the genotype of the focal male.
 - `pref_SD::Float64`: width of the Gaussian acceptance curve.
 - `female_mating_trait_loci`: the loci contributing to the female's mate preference.
-- `male_mating_trait_loci`: the loci contributing to the male's trait.
+- `male_mating_trait_loci`: the loci contributing to the male's mating cue.
 """
 function calc_match_strength(
 	female_genotype::Matrix{<:Integer},
@@ -162,17 +164,20 @@ end
 		male_mating_trait_loci
 	)
 
-Similar to calc_match_strength, except each female preference locus is paired with a male mating 
-trait locus, so the phenotypic effects of the mating trait loci are non-additive.
+Compute the match strength when the mating trait loci act non-additively.
 
-The acceptance curve is bounded between 0 and 1.
+Like [`calc_match_strength`](@ref), except that the i-th female preference locus is compared
+with the i-th male cue locus, rather than comparing mean values across all loci. With `d_i`
+the difference between the mean allele values at the i-th pair of loci and `n` the number
+of pairs, the match strength is `exp(-sum(d_i^2) / (2 n pref_SD^2))`, which lies between
+0 and 1. The female and male must have the same number of mating trait loci.
 
 # Arguments
 - `female_genotype::Matrix{<:Integer}`: the genotype of the focal female.
 - `male_genotype::Matrix{<:Integer}`: the genotype of the focal male.
 - `pref_SD::Float64`: width of the Gaussian acceptance curve.
 - `female_mating_trait_loci`: the loci contributing to the female's mate preference.
-- `male_mating_trait_loci`: the loci contributing to the male's trait.
+- `male_mating_trait_loci`: the loci contributing to the male's mating cue.
 """
 function calc_match_strength_multivariate(
 	female_genotype::Matrix{<:Integer},
@@ -201,15 +206,16 @@ end
 		father_genotype::Matrix{<:Integer}
 	)::Matrix{<:Integer}
 
-Generate the offspring genotype from the parent genotypes. 
+Generate the offspring genotype from the parent genotypes.
 
-For each locus (column), first row for allele from mother, second row for allele from 
-father. The number of loci in each genotype must be equal.
-	
+At each locus (column) the offspring receives one randomly chosen allele from each parent:
+row 1 holds the allele from the mother and row 2 the allele from the father. Loci are
+unlinked. Both parents must have the same number of loci.
+
 # Example
-```jldoctest
+```julia
 julia> generate_offspring_genotype([0 0 0; 0 0 0], [1 1 1; 1 1 1])
-2×3 Matrix:
+2×3 Matrix{Integer}:
  0  0  0
  1  1  1
 ```

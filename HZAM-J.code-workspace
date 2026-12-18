@@ -1,10 +1,7 @@
 {
-	"folders": [
-		{
-			"path": "."
-		}
-	],
-	"settings": {
-		"julia.environmentPath": "/Users/jackfarley/Documents/GitHub Projects/HZAM-J/HZAM"
-	}
+    "folders": [
+        {
+            "path": "."
+        }
+    ]
 }

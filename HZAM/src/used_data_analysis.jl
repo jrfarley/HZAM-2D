@@ -1,4 +1,4 @@
-"Parameters for fitting sigmoid curves to the clines."
+"Initial parameters (centre, maximum slope) for fitting sigmoid curves to the clines."
 global initial_par = [0.0, 1.0]
 
 "Evenly spaced locations across the range (one-dimensional)."
@@ -44,12 +44,11 @@ An OutputData stores all of the key data from a simulation run.
 
 # Fields
 - `sim_params::SimParams`: the parameters of the simulation.
-- `population_data`: the genotypes and locations for all individuals in the simulation.
-- `hybrid_zone_width::Vector{<:Real}`: the cline width associated with the male mating trait.
-- `population_overlap::Vector{<:Real}`: the proportion of the range occupied by males of both mating trait phenotypes.
-- `bimodality::Real`: the extent to which phenotypically pure individuals occur in the hybrid zone
-- `population_tracking_data::Vector{PopulationTrackingData}`: the population size, hybridity, overlap, and cline width over time.
-- `overlap::Real`: the proportion of the range where both species occur.
+- `population_data`: the PopulationData (genotypes and locations of all individuals) at the end of the simulation.
+- `hybrid_zone_width::Union{Real, Vector{<:Real}}`: the cline width of the focal trait (set by `cline_width_loci` in [`HZAM.run_one_HZAM_sim`](@ref)), measured every 50 generations.
+- `population_overlap::Union{Real, Vector{<:Real}}`: the proportion of the range where both parental mating cue phenotypes occur at the end of the simulation (see `Population.calc_species_overlap`).
+- `bimodality::Real`: the proportion of the local density made up of parental mating cue phenotypes at the centre of the hybrid zone at the end of the simulation (see [`calc_bimodality`](@ref)).
+- `population_tracking_data`: a tuple `(fmt_phenotype_counts, mmt_phenotype_counts)` giving, for each generation, the proportion of individuals with each mating preference and mating cue phenotype.
 """
 struct OutputData
 	sim_params::SimParams
@@ -63,9 +62,10 @@ end
 """
 	calc_sigmoid_curve(locations_x::Vector{<:Real}, hybrid_indices::Vector{<:Real})
 
-Compute a sigmoid curve that models hybrid index vs location on the x axis.
+Fit a sigmoid curve to hybrid index vs location on the x axis.
 
-Return the output of the sigmoid curve function on 1000 evenly spaced locations.
+Return the fitted curve evaluated at 101 evenly spaced locations (0, 0.01, ..., 1) and the
+cline width, defined as the inverse of the maximum slope of the curve (`4 / p[2]`).
 """
 function calc_sigmoid_curve(locations_x::Vector{<:Real}, hybrid_indices::Vector{<:Real})
 	# calculate the parameters for the curve fitting
@@ -78,12 +78,12 @@ end
 """
 	sigmoid(x::Vector{<:Real}, p::Vector{<:Real})
 
-Compute the y value for a sigmoid given the x value, centre, and maximum slope.
+Compute the logistic curve `1 / (1 + exp(-p[2] (x - p[1])))` at each value of `x`.
 
 # Arguments
-- `x::Real`: the value along the x axis where the sigmoid is to be calculated.
-- `p::Vector{<:Real}`: the fit parameters where p[1] is the cline centre and p[2] is 
-the maximum slope.
+- `x::Vector{<:Real}`: the values along the x axis where the sigmoid is to be calculated.
+- `p::Vector{<:Real}`: the fit parameters, where p[1] is the cline centre and p[2] is the
+steepness (the maximum slope of the curve is p[2] / 4).
 """
 function sigmoid(x::Vector{<:Real}, p::Vector{<:Real})
 	1 ./ (1 .+ exp.(-p[2] .* (x .- p[1])))
@@ -95,8 +95,8 @@ end
 		loci::Union{UnitRange{<:Integer},Vector{<:Integer}}
 	)::Vector{Float32}
 
-Compute the mean values of the genotypes passed to it at the given loci. Used to determine 
-trait values in an additive way.
+Compute the trait value (hybrid index) of each individual: the mean allele value across
+both alleles at the given loci (so loci have additive effects).
 """
 function calc_traits_additive(
 	genotypes::Vector{<:Matrix{<:Integer}},
@@ -123,7 +123,11 @@ end
 		y_coord::Real
 	)
 
-Compute the cline width along a horizontal transect.
+Compute the cline along a horizontal transect.
+
+The mean trait value at each of 101 evenly spaced points along the transect is estimated
+with a Gaussian kernel (standard deviation `sigma_comp`), and a sigmoid is fit to these
+values. Return the mean trait values, the fitted sigmoid curve, and the cline width.
 
 # Arguments
 - `genotypes::Vector{<:Matrix{<:Integer}}` : the genotypes of every individual in the sim.
@@ -164,17 +168,17 @@ end
 		y_coords::Union{StepRangeLen{<:Real}, Vector{<:Real}},
 	)
 
-Compute a sigmoidal cline model for the specified loci at horizontal transects with the 
-specified y coordinates. Returns the weighted average hybrid index at evenly spaced 
-locations along the transect, the sigmoidal curves modeling the transects, and the cline 
-widths.
+Compute a sigmoidal cline model for the specified loci at horizontal transects with the
+specified y coordinates (see [`calc_transect`](@ref)), using a kernel standard deviation of
+0.01. Return, for each transect, the weighted average hybrid index at evenly spaced
+locations, the fitted sigmoid curve, and the cline width.
 
 # Arguments
-- `pd`: the PopulationData containing the genotypes, x coordinates, and y coordinates of 
+- `pd`: the PopulationData containing the genotypes, x coordinates, and y coordinates of
 all individuals.
-- `y_coords`: the y coordinates of the transects.
-- `loci::Union{UnitRange{<:Integer}, Vector{<:Integer}}`: the loci specifying the trait of 
+- `loci::Union{UnitRange{<:Integer}, Vector{<:Integer}}`: the loci specifying the trait of
 interest.
+- `y_coords`: the y coordinates of the transects.
 """
 function calc_transects(
 	pd,
@@ -221,11 +225,11 @@ end
 Compute the cline width by averaging the width along transects at the given y coordinates.
 
 # Arguments
-- `pd`: the PopulationData containing the genotypes, x coordinates, and y coordinates of 
+- `pd`: the PopulationData containing the genotypes, x coordinates, and y coordinates of
 all individuals.
-- `y_coords`: the y coordinates of the transects used to compute the width.
-- `loci::Union{UnitRange{<:Integer}, Vector{<:Integer}}`: the loci specifying the trait of 
+- `loci::Union{UnitRange{<:Integer}, Vector{<:Integer}}`: the loci specifying the trait of
 interest.
+- `y_coords`: the y coordinates of the transects used to compute the width.
 """
 function calc_cline_width(
 	pd,
@@ -244,8 +248,10 @@ end
 		loci::Union{UnitRange{<:Integer}, Vector{<:Integer}}
 	)
 
-Compute the bimodality along a transect by locating the midpoint and calculating the 
-density of phenotypically pure individuals there.
+Compute the bimodality along a transect: the proportion of the local density made up of
+parental phenotypes (trait value within 0.1 of 0 or 1) at the point where the fitted
+sigmoid curve is closest to 0.5. Densities use a Gaussian kernel with standard deviation
+0.01.
 
 # Arguments
 - `pd`: the PopulationData containing the genotypes, x coordinates, and y coordinates of 
@@ -279,8 +285,8 @@ function calc_bimodality_on_transect(
 	y_coord = Float32(y_coord)
 	midpoint = Float32(spaced_locations[argmin(abs.(sigmoid_curve .- Ref(0.5)))])
 
-	"Compute the phenotype density at a point. `species` specifies which phenotype is of 
-	interest and if `species=-1 then every phenotype is included."
+	"Compute the phenotype density at a point. `species` specifies which phenotype is of
+	interest; if `species = -1` then every phenotype is included."
 	function calc_density(x, y; species = -1)
 		if species != -1
 			indices = findall(h -> abs(h-species) ≤ 0.1, hybrid_indices)
@@ -322,7 +328,8 @@ end
 		loci::Union{UnitRange{<:Integer}, Vector{<:Integer}},
 	)
 
-Compute the bimodality of the hybrid zone by calculating the bimodality along 9 transects.
+Compute the bimodality of the hybrid zone: the mean of the bimodality along 9 horizontal
+transects at y = 0.1, 0.2, ..., 0.9 (see [`calc_bimodality_on_transect`](@ref)).
 
 # Arguments
 - `pd`: the PopulationData containing the genotypes, x coordinates, and y coordinates of 
@@ -347,12 +354,13 @@ function calc_bimodality(
 end
 
 """
-	function count_phenotypes_at_loci(
+	count_phenotypes_at_loci(
 		genotypes::Vector{<:Matrix{<:Integer}},
 		loci::Union{UnitRange{<:Integer},Vector{<:Integer}}
 	)
 
-Return the number of individuals with each phenotype for the given loci range.
+Return the proportion of individuals with each phenotype for the given loci, ordered from
+trait value 0 to 1 in steps of `1 / (2 * length(loci))`.
 
 # Arguments
 - `genotypes::Vector{<:Matrix{<:Integer}}`: the genotypes of every individual

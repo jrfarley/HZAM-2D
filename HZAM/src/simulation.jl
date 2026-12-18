@@ -1,36 +1,40 @@
-using Distributions: Poisson # needed for "Poisson" functional_HI_all_inds
-# using HypothesisTests
+using Distributions: Poisson # used to draw the number of offspring
 """
 	run_one_HZAM_sim(
-		w_hyb::Real, 
+		w_hyb::Real,
 		S_AM::Real,
-		intrinsic_R::Real; 
+		intrinsic_R::Real;
 		<keyword arguments>
 	)
 
-Run a single HZAM simulation.
+Run a single HZAM simulation and return its outcome as a `DataAnalysis.OutputData`.
+
+The population starts with two parental populations, homozygous for allele 0 (x < 0.5) and
+allele 1 (x ≥ 0.5) at every locus. Each generation, every female is presented with males
+in order of distance until she accepts one, then produces a Poisson-distributed number of
+offspring, which survive according to their hybrid survival loci and disperse from her.
 
 # Arguments
 - `w_hyb::Real`: the hybrid fitness.
-- `S_AM::Real`: the strength of assortative mating.
+- `S_AM::Real`: the strength of assortative mating (1 means random mating, Inf means complete assortative mating).
 - `intrinsic_R::Real`: the intrinsic growth rate.
 - `K_total::Integer=20000`: the carrying capacity of the environment.
-- `max_generations::Integer=1000`: the number of generations that the simulation will run for.
+- `max_generations::Integer=1500`: the number of generations that the simulation will run for.
 - `total_loci::Integer=6`: the total number of loci in the genome.
 - `female_mating_trait_loci=1:3`: the loci specifying the female's mate preference.
-- `male_mating_trait_loci=1:3`: the loci specifying the male's mating trait.
+- `male_mating_trait_loci=1:3`: the loci specifying the male's mating cue.
 - `hybrid_survival_loci=1:3`: the loci specifying the probability of survival to adulthood.
-- `survival_fitness_method:String="epistasis"`: the method used to calculate the probability of survival to adulthood.
-- `per_reject_cost=0`: the fitness loss of female per male rejected (due to search time, etc.). Can take values of 0 to 1.
-- `sigma_disp::Float32=0.05f0`: the standard deviation of the normal distribution determining how far offspring will disperse from their mothers.
-- `sigma_comp::Float32=0.01f0`: the standard deviation for the normal curve used in calculating local density.
-- `do_plot=true`: the program will display a plot of the locations and hybrid indices of every individual while the simulation is running if this is true.
+- `survival_fitness_method::String="epistasis"`: the method used to calculate the probability of survival to adulthood ("epistasis" or "hetdisadvantage").
+- `per_reject_cost=0`: the fitness loss of a female per male rejected (due to search time, etc.). Can take values of 0 to 1.
+- `sigma_disp=0.03f0`: the standard deviation of the normal distribution determining how far offspring will disperse from their mothers.
+- `sigma_comp=0.01f0`: the standard deviation for the normal curve used in calculating local density.
+- `do_plot=true`: if true, displays a plot of the locations and hybrid indices of every individual while the simulation is running.
 - `plot_int=10`: the interval (measured in generations) between updating the plot.
-- `gene_plot=false`: if true, generates phenotype plots.
-- `save_plot=false`: if true, saves each plot to a PNG file.
-- `run_name="temp": the name of the output file`
-- `cline_width_loci`: either "mmt" or "fmt", sets the loci used to determine simulation outcomes.
-- `mating_preference_type`: either "additive" or "multivariate", determines how the preference loci affect match strength.
+- `gene_plot=false`: if true, plots phenotype histograms instead of locations.
+- `save_plot=false`: if true, saves each plot as a PNG in `HZAM-J_2D_results/plots` (see [`HZAM.PlotData.POPULATION_PLOT_DIR`](@ref) and [`HZAM.PlotData.GENE_PLOT_DIR`](@ref)).
+- `run_name="temp"`: the name of the simulation run.
+- `cline_width_loci="mmt"`: either "mmt" (mating cue) or "fmt" (mating preference); the trait whose cline width is tracked over time.
+- `mating_preference_type="additive"`: either "additive" or "multivariate"; determines how the mating trait loci affect match strength (see `Mating.calc_match_strength` and `Mating.calc_match_strength_multivariate`).
 """
 function run_one_HZAM_sim(w_hyb::Real, S_AM::Real, intrinsic_R::Real;
 	# the semicolon makes the following optional keyword arguments  
@@ -113,15 +117,15 @@ function run_one_HZAM_sim(w_hyb::Real, S_AM::Real, intrinsic_R::Real;
 		calc_survival_fitness = Population.calc_survival_fitness_hetdisadvantage
 		short_survFitnessMethod = "Het"
 	else
-		println("ERROR--no survival fitness method chosen--should be either epistasis or 
-		hetdisadvantage")
+		error("survival_fitness_method should be either \"epistasis\" or \"hetdisadvantage\"")
 	end
 
 
 	# width of female acceptance curve for male trait
 	pref_SD = 1
 
-	# convert S_AM to pref_SD (for use in math below)
+	# convert S_AM to pref_SD, so that a female is S_AM times as likely to accept a male with
+	# her preferred phenotype as one with the opposite parental phenotype
 	if S_AM == 1
 		pref_SD = Inf
 	elseif S_AM == Inf
@@ -212,7 +216,12 @@ function run_one_HZAM_sim(w_hyb::Real, S_AM::Real, intrinsic_R::Real;
 				neighbourhood_size::Float32 = sigma_comp
 
 
-				# looks for a mate until the female has rejected 100 males
+				#=
+				Look for a mate, widening the search radius by sigma_comp each time no
+				eligible male remains within it. The search stops once the female has
+				rejected more than 100 males (this limit is only checked when the radius
+				is widened).
+				=#
 				while mate == false && rejects <= 100
 
 					#=
@@ -247,8 +256,8 @@ function run_one_HZAM_sim(w_hyb::Real, S_AM::Real, intrinsic_R::Real;
 					filter!(i -> length(elig_M[i]) > 0, neighbourhood)
 
 					#=
-					If none of the zones in the neighbourhood have eligible males remaining, 
-					increase the neighbourhood size by 0.01 to look for males further away.
+					If none of the zones in the neighbourhood have eligible males remaining,
+					increase the neighbourhood size by sigma_comp to look for males further away.
 					=#
 					if length(neighbourhood) == 0
 						neighbourhood_size += sigma_comp
@@ -275,7 +284,7 @@ function run_one_HZAM_sim(w_hyb::Real, S_AM::Real, intrinsic_R::Real;
 							determined by a Gaussian, with a maximum of 1 and minimum of 
 							zero.
 							=#
-							match_strength = Mating.calc_match_strength(
+							match_strength = calc_match_strength(
 								zone.genotypes_F[mother],
 								pd.population[male_zone].genotypes_M[focal_male],
 								pref_SD,
@@ -311,8 +320,9 @@ function run_one_HZAM_sim(w_hyb::Real, S_AM::Real, intrinsic_R::Real;
 				end
 
 				#=
-				Now draw the number of offspring from a poisson distribution with a mean 
-				value of the reproductive_fitness.
+				Now draw the number of offspring from a Poisson distribution with a mean
+				value of the reproductive_fitness. Females that did not find a mate do
+				not reproduce.
 				=#
 				if !ismissing(father)
 					# determine fitness cost due to mate search (number of rejected males)
@@ -438,7 +448,7 @@ function run_one_HZAM_sim(w_hyb::Real, S_AM::Real, intrinsic_R::Real;
 		end
 
 
-		# count the individuals with each phenotype for both mating traits every generation
+		# record the proportion of individuals with each phenotype for both mating traits
 		genotypes = [
 			vcat([d.genotypes_F for d in pd.population]...)
 			vcat([d.genotypes_M for d in pd.population]...)
@@ -481,5 +491,5 @@ function run_one_HZAM_sim(w_hyb::Real, S_AM::Real, intrinsic_R::Real;
 		bimodality,
 		population_tracking_data,
 	)
-end # of module
+end # of run_one_HZAM_sim
 

@@ -1,14 +1,24 @@
-include("$(pwd())/HZAM/src/HZAM.jl")
+#=
+Make Fig. 2: four example simulations (no pleiotropy and magic cue, each with and without a 
+5% search cost). For each simulation, the mating preference (top) and mating cue (bottom) 
+are shown as phenotype frequencies over time, phenotype proportions along the y = 0.5 
+transect at the end of the simulation, and the location and phenotype of every individual 
+at the end of the simulation.
+
+Input: HZAM-J_2D_results/example_outcomes_6000_gen/examples/. Run from the root of the 
+repository.
+Output: figures/phenotypes_over_time.pdf (PDF rather than EPS, which would be about 38 MB).
+=#
+
+include("$(dirname(@__DIR__))/HZAM/src/HZAM.jl")
 import .HZAM
 using JLD2 # needed for saving / loading data in Julia format
 using CairoMakie
-using Colors, ColorSchemes
+
+CairoMakie.activate!() # HZAM activates GLMakie when it is loaded
 
 "Colors associated with each phenotype (under 3 loci) for the viridis colormap."
 colors = cgrad(:viridis, 7, categorical = true)
-
-"Mean function."
-mean(A) = sum(A) / length(A)
 
 """
 	make_phenotype_subplot(g::Makie.GridLayout, filename::String, plotname::String)
@@ -38,16 +48,13 @@ function make_phenotype_subplot(g::Makie.GridLayout, filename::String, plotname:
 		output
 	end
 
-	print(filename)
 	@load filename outcome
-
-	print("loaded")
 
 	mmt_phenotype_counts = outcome.population_tracking_data[2]
 	fmt_phenotype_counts = outcome.population_tracking_data[1]
 
-	"The phenotype frequency over time and transect sub-subplots are grid layouts since each 
-	row of the plot is a separate heatmap because the colormaps need to be different."
+	# The phenotype frequency over time and transect sub-subplots are grid layouts since each 
+	# row of the plot is a separate heatmap because the colormaps need to be different.
 	g1 = g[1, 1] = GridLayout()
 	g2 = g[2, 1] = GridLayout()
 	g3 = g[1, 2] = GridLayout()
@@ -65,8 +72,6 @@ function make_phenotype_subplot(g::Makie.GridLayout, filename::String, plotname:
 		yminorticks = [4],
 	)
 
-	print("ax1")
-
 	"Axis showing the cue phenotype frequencies over time."
 	ax2 = Axis(
 		g[2, 1],
@@ -81,7 +86,6 @@ function make_phenotype_subplot(g::Makie.GridLayout, filename::String, plotname:
 		yminorticks = [4],
 	)
 
-	print("ax2")
 	"Axis showing the preference densities over a transect at the end of the simulation."
 	ax3 = Axis(
 		g[1, 2],
@@ -90,13 +94,11 @@ function make_phenotype_subplot(g::Makie.GridLayout, filename::String, plotname:
 		yminorticks = [4],
 		xminorticks = [51],
 	)
-	print("ax3")
-
 
 	"Axis showing the cue densities over a transect at the end of the simulation."
 	ax4 = Axis(
 		g[2, 2],
-		xlabel = "x",
+		xlabel = rich("x", font = :italic),
 		xlabelsize = 22,
 		xticklabelsize = 20,
 		yticklabelsize = 20,
@@ -105,21 +107,18 @@ function make_phenotype_subplot(g::Makie.GridLayout, filename::String, plotname:
 		yminorticks = [4],
 		xminorticks = [51],
 	)
-	print("ax4")
 
 	"Axis showing the locations and preferences of each individual in the simulation."
 	ax5 = Axis(
 		g[1, 3],
 		aspect = 1,
 	)
-	print("ax5")
 
 	"Axis showing the locations and cues of each individual in the simulation."
 	ax6 = Axis(
 		g[2, 3],
 		aspect = 1,
 	)
-	print("ax6")
 
 	pd = outcome.population_data
 	genotypes = [
@@ -146,8 +145,6 @@ function make_phenotype_subplot(g::Makie.GridLayout, filename::String, plotname:
 		y_locations,
 	)
 
-	println("phenotypes plotted")
-
 	"Add the cue phenotype densities to ax4."
 	plot_phenotype_distribution(
 		ax4,
@@ -167,7 +164,7 @@ function make_phenotype_subplot(g::Makie.GridLayout, filename::String, plotname:
 		outcome.sim_params.female_mating_trait_loci,
 	)
 
-	"Add the locations and cues of each individual to ax5."
+	"Add the locations and cues of each individual to ax6."
 	plot_population(
 		ax6,
 		genotypes,
@@ -192,7 +189,7 @@ function make_phenotype_subplot(g::Makie.GridLayout, filename::String, plotname:
 	heatmap!(ax1, reshape_output(fmt_phenotype_counts), colormap = Reverse(:grayC))
 	composite_heatmap(g1, reshape_output(fmt_phenotype_counts))
 
-	"Add the cue phenotype frequencies over time to ax1."
+	"Add the cue phenotype frequencies over time to ax2."
 	heatmap!(ax2, reshape_output(mmt_phenotype_counts), colormap = Reverse(:grayC))
 	composite_heatmap(g2, reshape_output(mmt_phenotype_counts))
 
@@ -240,7 +237,7 @@ function plot_population(
 	hybrid_indices = HZAM.DataAnalysis.calc_traits_additive(genotypes, loci)
 
 	scatter!(ax, x_locations, y_locations, color = hybrid_indices, markersize = 1,
-		colorrange = (0, 1), colormap = :viridis)
+		colorrange = (0, 1), colormap = :viridis, rasterize = true)
 
 	ax.xticks = ([0, 1], ["0", "1"])
 	ax.yticks = ([0, 1], ["0", "1"])
@@ -256,7 +253,9 @@ end
 		y_locations::Vector{<:Real},
 	)
 
-Add the phenotype densities along the y=0.5 transect to a GridLayout. The GridLayout where 
+Add the proportion of each phenotype along the y = 0.5 transect to a GridLayout. Local 
+densities are computed with a Gaussian kernel (standard deviation 0.01) at 101 points from 
+x = 0 to x = 1. The GridLayout where 
 the coloured heatmap is added is placed over a black and white heatmap to keep the 
 formatting. The GridLayout is needed because the coloured heatmap is really a composite of 
 7 heatmaps (one for each row/phenotype/colour).
@@ -316,7 +315,7 @@ end
 """
 	compare_phenotype_plots()
 
-Create a plot showing four example simulation outcomes.
+Create Fig. 2, showing four example simulation outcomes, and save it to the figures folder.
 """
 function compare_phenotype_plots()
 	f = Figure(size = (1000, 1325))
@@ -326,14 +325,26 @@ function compare_phenotype_plots()
 	gc = f[3, 1] = GridLayout()
 	gd = f[4, 1] = GridLayout()
 
-	dir = "$(pwd())/HZAM-J_2D_results/example_outcomes_6000_gen/"
-	make_phenotype_subplot(ga, string(dir, "no_pleiotropy.jld2"), "A) No Pleiotropy")
-	make_phenotype_subplot(gd, string(dir, "magic_cue_search_cost.jld2"), "D) Magic Cue, 5% Search Cost")
-	make_phenotype_subplot(gb, string(dir, "magic_cue.jld2"), "B) Magic Cue")
-	make_phenotype_subplot(gc, string(dir, "search_cost.jld2"), "C) No Pleiotropy, 5% Search Cost")
+	dir = "$(dirname(@__DIR__))/HZAM-J_2D_results/example_outcomes_6000_gen/examples/"
+	make_phenotype_subplot(ga, string(dir, "no_pleiotropyA.jld2"), "No Pleiotropy")
+	make_phenotype_subplot(gb, string(dir, "no_pleiotropy_search_cost.jld2"), "No Pleiotropy, 5% Search Cost")
+	make_phenotype_subplot(gc, string(dir, "magic_cue3.jld2"), "Magic Cue")
+	make_phenotype_subplot(gd, string(dir, "magic_cue_search_cost.jld2"), "Magic Cue, 5% Search Cost")
 
+	panel_letters = ["A", "B", "C", "D"]
+	for i in 1:4
+		Label(
+			f[i, 1, TopLeft()],
+			panel_letters[i],
+			fontsize = 28,
+			font = :bold,
+			padding = (0, 5, 5, 0),
+			halign = :left,
+			valign = :top,
+		)
+	end
 	display(f)
-	save("$(pwd())/figures/phenotypes_over_time_appendix.png", f)
+	save("$(dirname(@__DIR__))/figures/phenotypes_over_time.pdf", f, px_per_unit = 1)
 end
 
 """
