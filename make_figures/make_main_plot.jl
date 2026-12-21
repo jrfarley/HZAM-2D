@@ -172,6 +172,10 @@ function make_plot_first_to_three(outcome_folders, set_numbers, output_name; sin
 			xticklabelrotation = π / 2,
 			title = names[i],
 			aspect = 1,
+			# the grid is hidden behind the heatmap, but its transparent lines are saved as
+			# low-resolution images in EPS files, which makes the cell edges uneven
+			xgridvisible = false,
+			ygridvisible = false,
 			xticklabelsize = 18,
 			yticklabelsize = 18,
 			xlabelsize = 20,
