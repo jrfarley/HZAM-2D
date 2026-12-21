@@ -7,7 +7,8 @@ at the end of the simulation.
 
 Input: HZAM-J_2D_results/example_outcomes_6000_gen/examples/. Run from the root of the 
 repository.
-Output: figures/phenotypes_over_time.pdf (PDF rather than EPS, which would be about 38 MB).
+Output: figures/phenotypes_over_time.eps. Only every 10th generation is drawn, which keeps the 
+file at about 7 MB instead of 38 MB.
 =#
 
 include("$(dirname(@__DIR__))/HZAM/src/HZAM.jl")
@@ -50,8 +51,10 @@ function make_phenotype_subplot(g::Makie.GridLayout, filename::String, plotname:
 
 	@load filename outcome
 
-	mmt_phenotype_counts = outcome.population_tracking_data[2]
-	fmt_phenotype_counts = outcome.population_tracking_data[1]
+	# Drawing every generation makes the EPS file very large, so only every 10th is shown.
+	generations = 1:10:length(outcome.population_tracking_data[1])
+	mmt_phenotype_counts = outcome.population_tracking_data[2][generations]
+	fmt_phenotype_counts = outcome.population_tracking_data[1][generations]
 
 	# The phenotype frequency over time and transect sub-subplots are grid layouts since each 
 	# row of the plot is a separate heatmap because the colormaps need to be different.
@@ -60,9 +63,13 @@ function make_phenotype_subplot(g::Makie.GridLayout, filename::String, plotname:
 	g3 = g[1, 2] = GridLayout()
 	g4 = g[2, 2] = GridLayout()
 
+	# The grid is hidden behind the plots, but its transparent lines would be saved as images 
+	# in the EPS file, so it is turned off.
 	"Axis showing the preference phenotype frequencies over time."
 	ax1 = Axis(
 		g[1, 1],
+		xgridvisible = false,
+		ygridvisible = false,
 		ylabel = "Preference",
 		yticks = ([1, 7], ["0", "1"]),
 		ylabelsize = 22,
@@ -75,6 +82,8 @@ function make_phenotype_subplot(g::Makie.GridLayout, filename::String, plotname:
 	"Axis showing the cue phenotype frequencies over time."
 	ax2 = Axis(
 		g[2, 1],
+		xgridvisible = false,
+		ygridvisible = false,
 		xlabel = "generation",
 		ylabel = "Cue",
 		yticks = ([1, 7], ["0", "1"]),
@@ -89,6 +98,8 @@ function make_phenotype_subplot(g::Makie.GridLayout, filename::String, plotname:
 	"Axis showing the preference densities over a transect at the end of the simulation."
 	ax3 = Axis(
 		g[1, 2],
+		xgridvisible = false,
+		ygridvisible = false,
 		yminorticksvisible = true,
 		xminorticksvisible = true,
 		yminorticks = [4],
@@ -98,6 +109,8 @@ function make_phenotype_subplot(g::Makie.GridLayout, filename::String, plotname:
 	"Axis showing the cue densities over a transect at the end of the simulation."
 	ax4 = Axis(
 		g[2, 2],
+		xgridvisible = false,
+		ygridvisible = false,
 		xlabel = rich("x", font = :italic),
 		xlabelsize = 22,
 		xticklabelsize = 20,
@@ -111,12 +124,16 @@ function make_phenotype_subplot(g::Makie.GridLayout, filename::String, plotname:
 	"Axis showing the locations and preferences of each individual in the simulation."
 	ax5 = Axis(
 		g[1, 3],
+		xgridvisible = false,
+		ygridvisible = false,
 		aspect = 1,
 	)
 
 	"Axis showing the locations and cues of each individual in the simulation."
 	ax6 = Axis(
 		g[2, 3],
+		xgridvisible = false,
+		ygridvisible = false,
 		aspect = 1,
 	)
 
@@ -186,11 +203,11 @@ function make_phenotype_subplot(g::Makie.GridLayout, filename::String, plotname:
 	ax1.xticks = [2000, 4000]
 
 	"Add the preference phenotype frequencies over time to ax1."
-	heatmap!(ax1, reshape_output(fmt_phenotype_counts), colormap = Reverse(:grayC))
+	heatmap!(ax1, generations, 1:7, reshape_output(fmt_phenotype_counts), colormap = Reverse(:grayC))
 	composite_heatmap(g1, reshape_output(fmt_phenotype_counts))
 
 	"Add the cue phenotype frequencies over time to ax2."
-	heatmap!(ax2, reshape_output(mmt_phenotype_counts), colormap = Reverse(:grayC))
+	heatmap!(ax2, generations, 1:7, reshape_output(mmt_phenotype_counts), colormap = Reverse(:grayC))
 	composite_heatmap(g2, reshape_output(mmt_phenotype_counts))
 
 	"Add the subplot title."
@@ -344,7 +361,7 @@ function compare_phenotype_plots()
 		)
 	end
 	display(f)
-	save("$(dirname(@__DIR__))/figures/phenotypes_over_time.pdf", f, px_per_unit = 1)
+	save("$(dirname(@__DIR__))/figures/phenotypes_over_time.eps", f)
 end
 
 """
@@ -359,7 +376,7 @@ Create a coloured heatmap from a matrix where each row uses a different colormap
 function composite_heatmap(g::Makie.GridLayout, output)
 	ax = Vector(undef, 7)
 	for i in 1:7
-		ax[i] = Axis(g[8-i, 1])
+		ax[i] = Axis(g[8-i, 1], xgridvisible = false, ygridvisible = false)
 		m = reshape(output[:, i], length(output[:, i]), 1)
 		heatmap!(ax[i], m, colormap = cgrad([:white, colors[i]]), colorrange = (0, 1))
 		hidedecorations!(ax[i])

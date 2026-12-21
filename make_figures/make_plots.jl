@@ -11,7 +11,7 @@ Each script can also be run on its own. Figures are saved to `figures/`.
 # Figure 1: example cline fits (figures/methods_fig.eps)
 include("make_methods_plot.jl")
 
-# Figure 2: four example simulations (figures/phenotypes_over_time.pdf)
+# Figure 2: four example simulations (figures/phenotypes_over_time.eps)
 include("make_phenotypes_plot.jl")
 
 # Figures 3, 4, A-1 and A-2: outcomes for every parameter combination

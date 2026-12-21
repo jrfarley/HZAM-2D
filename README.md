@@ -24,7 +24,7 @@ julia --project=HZAM make_figures/make_plots.jl
 ```
 
 This remakes every figure in the paper from the saved results and saves it to `figures/` 
-(EPS, plus PDF for Fig. 2 and PNG for the outcome figures). Each script in `make_figures` 
+(EPS, plus PNG for the outcome figures). Each script in `make_figures` 
 can also be run on its own.
 
 | Figure | Script | Input |
